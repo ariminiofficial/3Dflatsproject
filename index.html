@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Aurelia Heights — 3D Interactive Residences & Society Tour</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL 3D Viewport -->
+      <div id="canvas-container"></div>
+
+      <!-- Floating 3D Room / Amenity Labels Overlay -->
+      <div id="labels-layer"></div>
+
+      <!-- Top Navigation Bar -->
+      <header class="top-bar glass-panel">
+        <div class="brand">
+          <div class="brand-mark">A</div>
+          <div>
+            <div class="brand-title">Aurelia Heights</div>
+            <div class="brand-sub">Balewadi High Street · RERA P52100048912</div>
+          </div>
+        </div>
+
+        <nav class="mode-switcher" aria-label="3D View Mode">
+          <button class="mode-btn active" data-mode="society">
+            <span class="dot"></span>
+            Society 3D
+          </button>
+          <button class="mode-btn" data-mode="apartment">
+            <span class="dot"></span>
+            3BHK / 4BHK Plan
+          </button>
+          <button class="mode-btn" data-mode="panorama">
+            <span class="dot"></span>
+            360° Photo Tour
+          </button>
+        </nav>
+
+        <div class="top-actions">
+          <div class="lighting-switch" role="group" aria-label="Time of Day">
+            <button class="light-btn active" data-time="day" title="Morning Sunlight">Day</button>
+            <button class="light-btn" data-time="sunset" title="Golden Hour">Sunset</button>
+            <button class="light-btn" data-time="night" title="Evening Illumination">Night</button>
+          </div>
+          <button id="btn-open-visit" class="cta-btn">Book Site Visit</button>
+        </div>
+      </header>
+
+      <!-- Left Inspector Panel -->
+      <aside id="inspector-panel" class="inspector glass-panel">
+        <button id="toggle-panel-btn" class="panel-collapse-btn" title="Toggle Panel" aria-label="Toggle Explorer Panel">
+          <span class="collapse-chevron">‹</span>
+          <span class="collapse-label">Explorer</span>
+        </button>
+
+        <!-- Society Inspector Content -->
+        <div id="society-inspector" class="inspector-content">
+          <div class="section-head">
+            <span class="eyebrow">Master Plan Explorer</span>
+            <h2>Select Tower & Unit</h2>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-val">4.8 Acres</span>
+              <span class="stat-lbl">72% Open Space</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-val">3 Towers</span>
+              <span class="stat-lbl">10 Floors Each</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-val">28+</span>
+              <span class="stat-lbl">Lifestyle Amenities</span>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <label class="block-label">Wing / Tower</label>
+            <div id="tower-tabs" class="pill-grid three"></div>
+          </div>
+
+          <div class="control-block">
+            <div class="label-row">
+              <label class="block-label">Floor & Inventory Stack</label>
+              <div class="legend-inline">
+                <span class="leg"><i class="swatch avail"></i>Avail</span>
+                <span class="leg"><i class="swatch res"></i>Hold</span>
+                <span class="leg"><i class="swatch sold"></i>Sold</span>
+              </div>
+            </div>
+            <div id="inventory-filters" class="filter-pills">
+              <button class="filter-pill active" data-filter="all">All</button>
+              <button class="filter-pill" data-filter="available">Available</button>
+              <button class="filter-pill" data-filter="3BHK">3BHK</button>
+              <button class="filter-pill" data-filter="4BHK">4BHK</button>
+            </div>
+            <div id="floor-matrix" class="floor-matrix"></div>
+          </div>
+
+          <button id="btn-peel-floors" class="toggle-chip" style="width:100%;padding:9px 10px;font-size:12px;">
+            Peel Upper Floors (Top-Down Interior View)
+          </button>
+
+          <div id="selected-unit-card" class="unit-card"></div>
+        </div>
+
+        <!-- Apartment Inspector Content -->
+        <div id="apartment-inspector" class="inspector-content hidden">
+          <div class="section-head">
+            <span class="eyebrow">Interactive 3D Flat</span>
+            <h2 id="apt-title">3BHK Luxe Residence</h2>
+          </div>
+
+          <div class="control-block">
+            <label class="block-label">Switch Floor Plan</label>
+            <div id="layout-tabs" class="pill-grid two"></div>
+          </div>
+
+          <div class="control-block">
+            <label class="block-label">Room Camera Presets</label>
+            <div id="room-presets" class="room-presets-grid"></div>
+          </div>
+
+          <div class="control-block">
+            <label class="block-label">Interior Finishes</label>
+            <div class="finish-group">
+              <span class="sub-label">Flooring</span>
+              <div id="floor-swatches" class="swatch-row"></div>
+            </div>
+            <div class="finish-group">
+              <span class="sub-label">Wall Palette</span>
+              <div id="wall-swatches" class="swatch-row"></div>
+            </div>
+          </div>
+
+          <div class="control-block toggles-grid">
+            <button id="btn-toggle-furnished" class="toggle-chip active">Furnished</button>
+            <button id="btn-toggle-cutaway" class="toggle-chip active">Cutaway Walls</button>
+            <button id="btn-toggle-walk" class="toggle-chip">Walk Mode (WASD)</button>
+            <button id="btn-toggle-labels" class="toggle-chip active">Room Labels</button>
+          </div>
+
+          <div id="room-info-card" class="room-info-card"></div>
+        </div>
+
+        <!-- 360 Panorama Tour Inspector Content -->
+        <div id="panorama-inspector" class="inspector-content hidden">
+          <div class="section-head">
+            <span class="eyebrow">Photorealistic Virtual Tour</span>
+            <h2 id="pano-title">3BHK Grand Living</h2>
+          </div>
+          <p id="pano-subtitle" style="font-size:12px;color:var(--text-muted);margin-top:-6px;"></p>
+
+          <div class="control-block">
+            <label class="block-label">Select Room / Amenity 360°</label>
+            <div id="pano-list" class="pano-list"></div>
+          </div>
+
+          <div class="room-info-card">
+            <span class="eyebrow">Controls</span>
+            <strong>Drag to Look 360° · Scroll to Zoom</strong>
+            <p style="font-size:12px;color:var(--text-muted);line-height:1.45;">
+              Click floating gold hotspots inside the view to walk seamlessly between 3BHK, 4BHK, and Society amenities.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Amenity / Hotspots Quick Bar -->
+      <div id="bottom-dock" class="bottom-dock glass-panel">
+        <div id="dock-items" class="dock-items"></div>
+        <div class="dock-divider"></div>
+        <div class="dock-utils">
+          <button id="btn-auto-orbit" class="util-btn" title="Toggle Auto Orbit">⟳ Orbit</button>
+          <button id="btn-reset-cam" class="util-btn" title="Reset Camera">⌖ Reset</button>
+        </div>
+      </div>
+
+      <!-- Walk Mode HUD -->
+      <div id="walk-hud" class="walk-hud glass-panel hidden">
+        <div class="walk-hud-row">
+          <strong>First-Person Walk Mode</strong>
+          <span class="walk-desktop-hint">· Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow keys to move, drag mouse to look around ·</span>
+          <span class="walk-touch-hint">· Drag screen to look, hold pads to walk</span>
+          <button id="btn-exit-walk" class="link-btn">Exit Walk</button>
+        </div>
+        <div id="walk-touch-pad" class="walk-touch-pad" aria-label="Touch Walk Controls">
+          <button type="button" class="walk-pad-btn" data-key="KeyA" aria-label="Move Left">◀</button>
+          <div class="walk-pad-col">
+            <button type="button" class="walk-pad-btn" data-key="KeyW" aria-label="Move Forward">▲</button>
+            <button type="button" class="walk-pad-btn" data-key="KeyS" aria-label="Move Backward">▼</button>
+          </div>
+          <button type="button" class="walk-pad-btn" data-key="KeyD" aria-label="Move Right">▶</button>
+        </div>
+      </div>
+
+      <!-- Amenity Detail Toast -->
+      <div id="amenity-toast" class="amenity-toast glass-panel hidden">
+        <div>
+          <span class="eyebrow" id="amenity-tag">Society Amenity</span>
+          <h3 id="amenity-name">Infinity Pool</h3>
+          <p id="amenity-desc"></p>
+          <button id="btn-amenity-pano" class="cta-btn hidden" style="margin-top:10px;padding:7px 12px;font-size:12px;">View in 360° Photo</button>
+        </div>
+        <button id="close-amenity-toast" class="icon-close">×</button>
+      </div>
+
+      <!-- Book Site Visit / Enquiry Modal -->
+      <div id="visit-modal" class="modal-backdrop hidden">
+        <div class="modal-card glass-panel">
+          <div class="modal-head">
+            <div>
+              <span class="eyebrow">Priority Sales Desk</span>
+              <h2>Schedule a Private 3D & Site Tour</h2>
+            </div>
+            <button id="close-visit-modal" class="icon-close">×</button>
+          </div>
+
+          <div id="modal-unit-summary" class="modal-unit-summary"></div>
+
+          <form id="visit-form" class="visit-form">
+            <div class="form-row">
+              <div class="field">
+                <label for="buyer-name">Full Name</label>
+                <input id="buyer-name" type="text" required placeholder="e.g. Rohan Deshmukh" />
+              </div>
+              <div class="field">
+                <label for="buyer-phone">Phone / WhatsApp</label>
+                <input id="buyer-phone" type="tel" required placeholder="+91 98XXX XXXXX" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="buyer-email">Email Address</label>
+                <input id="buyer-email" type="email" required placeholder="rohan@example.com" />
+              </div>
+              <div class="field">
+                <label for="visit-date">Preferred Visit Date</label>
+                <input id="visit-date" type="date" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="buyer-notes">Configuration & Notes</label>
+              <textarea id="buyer-notes" rows="2" placeholder="Interested in higher floor, east-facing balcony, parking details..."></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="button" id="btn-download-summary" class="secondary-btn">Download Unit Sheet</button>
+              <button type="submit" class="cta-btn">Confirm Site Visit</button>
+            </div>
+          </form>
+
+          <div id="visit-success" class="visit-success hidden">
+            <div class="success-badge">✓</div>
+            <h3>Site Visit Confirmed</h3>
+            <p id="visit-success-msg"></p>
+            <button id="btn-done-modal" class="cta-btn">Back to 3D Tour</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
