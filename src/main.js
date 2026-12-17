@@ -1,11 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   PROJECT_INFO,
   TOWERS,
@@ -16,10 +11,8 @@ import {
   PANORAMA_SCENES,
   generateInventory,
 } from './data/projectData.js';
-import { loadHDRI } from './scene/assetLoader.js';
+import { loadHDRI, onAssetProgress, IS_MOBILE } from './scene/assetLoader.js';
 import { createSocietyScene } from './scene/societyScene.js';
-import { createApartmentScene } from './scene/apartmentScene.js';
-import { createPanoramaScene } from './scene/panoramaScene.js';
 
 // Application State
 const inventory = generateInventory();
@@ -46,21 +39,63 @@ const state = {
 
 const container = document.getElementById('canvas-container');
 const labelsLayer = document.getElementById('labels-layer');
+const loadingOverlay = document.getElementById('loading-overlay');
+const loadingBarFill = document.getElementById('loading-bar-fill');
+const loadingStatus = document.getElementById('loading-status');
+const webglFallback = document.getElementById('webgl-fallback');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+let loadingDismissed = false;
+function dismissLoadingOverlay() {
+  if (loadingDismissed || !loadingOverlay) return;
+  loadingDismissed = true;
+  loadingBarFill.style.width = '100%';
+  loadingStatus.textContent = 'Ready';
+  loadingOverlay.classList.add('fade-out');
+}
+
+const unsubscribeProgress = onAssetProgress(({ loaded, total, done }) => {
+  if (loadingDismissed) return;
+  if (total > 0) {
+    const pct = Math.min(96, Math.max(12, Math.round((loaded / total) * 100)));
+    loadingBarFill.style.width = `${pct}%`;
+    loadingStatus.textContent = `Loading 3D Residences (${loaded}/${total})…`;
+  }
+  if (done && total > 0) {
+    requestAnimationFrame(() => dismissLoadingOverlay());
+  }
+});
+
+// Safety fallback so slow secondary assets never trap the user behind the loader
+setTimeout(dismissLoadingOverlay, 4500);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: !IS_MOBILE,
+  powerPreference: IS_MOBILE ? 'default' : 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = IS_MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
 container.appendChild(renderer.domElement);
+
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  if (webglFallback) webglFallback.classList.remove('hidden');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  if (webglFallback) webglFallback.classList.add('hidden');
+});
+document.getElementById('btn-reload-webgl')?.addEventListener('click', () => {
+  window.location.reload();
+});
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec2df);
 scene.fog = new THREE.FogExp2(0x9ec2df, 0.0022);
 
-// Initial IBL Fallback (upgraded immediately by real Poly Haven .hdr sky maps)
+// Initial IBL Fallback (upgraded asynchronously by Poly Haven .hdr sky maps)
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
 scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -69,24 +104,48 @@ scene.environmentIntensity = 0.55;
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 600);
 camera.position.set(44, 34, 52);
 
-// Post-Processing Pipeline (Render + GTAO Contact Shadows + Subtle Bloom + ToneMapping Output)
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+// Post-Processing Pipeline (Desktop only — bypassed on mobile for crash-free 60fps rendering)
+let composer = null;
+let gtaoPass = null;
+let bloomPass = null;
 
-const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
-gtaoPass.output = GTAOPass.OUTPUT.Default;
-gtaoPass.blendIntensity = 0.65;
-gtaoPass.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.5, thickness: 1.2, samples: 16 });
-composer.addPass(gtaoPass);
+if (!IS_MOBILE) {
+  Promise.all([
+    import('three/examples/jsm/postprocessing/EffectComposer.js'),
+    import('three/examples/jsm/postprocessing/RenderPass.js'),
+    import('three/examples/jsm/postprocessing/GTAOPass.js'),
+    import('three/examples/jsm/postprocessing/UnrealBloomPass.js'),
+    import('three/examples/jsm/postprocessing/OutputPass.js'),
+  ]).then(([
+    { EffectComposer },
+    { RenderPass },
+    { GTAOPass },
+    { UnrealBloomPass },
+    { OutputPass },
+  ]) => {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.04,
-  0.26,
-  1.45
-);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
+    gtaoPass = new GTAOPass(scene, camera, w, h);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.blendIntensity = 0.65;
+    gtaoPass.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.5, thickness: 1.2, samples: 8 });
+    gtaoPass.enabled = state.mode !== 'panorama';
+    composer.addPass(gtaoPass);
+
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(w, h),
+      LIGHTING_PRESETS[state.timeOfDay]?.bloom ?? 0.04,
+      0.26,
+      1.45
+    );
+    bloomPass.enabled = state.mode !== 'panorama';
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  });
+}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -103,7 +162,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.65);
 sunLight.position.set(55, 68, 42);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(IS_MOBILE ? 1024 : 2048, IS_MOBILE ? 1024 : 2048);
 sunLight.shadow.camera.near = 5;
 sunLight.shadow.camera.far = 200;
 const d = 56;
@@ -118,15 +177,44 @@ const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.35);
 fillLight.position.set(-40, 25, -35);
 scene.add(fillLight);
 
-// Create 3D Scenes
+// Create Society 3D Scene upfront; lazy-load Apartment & Panorama on demand
 const society = createSocietyScene(inventory);
-const apartment = createApartmentScene();
-const panorama = createPanoramaScene();
 scene.add(society.group);
-scene.add(apartment.group);
-scene.add(panorama.group);
-apartment.group.visible = false;
-panorama.group.visible = false;
+
+let apartment = null;
+let apartmentPromise = null;
+async function ensureApartmentScene() {
+  if (apartment) return apartment;
+  if (!apartmentPromise) {
+    apartmentPromise = import('./scene/apartmentScene.js').then(({ createApartmentScene }) => {
+      apartment = createApartmentScene();
+      apartment.group.visible = state.mode === 'apartment';
+      apartment.setLightingMode(state.timeOfDay);
+      apartment.setFloorMaterial(state.floorMatId);
+      apartment.setWallPalette(state.wallPaletteId);
+      apartment.setFurnished(state.furnished);
+      apartment.setCutaway(state.cutaway);
+      scene.add(apartment.group);
+      return apartment;
+    });
+  }
+  return apartmentPromise;
+}
+
+let panorama = null;
+let panoramaPromise = null;
+async function ensurePanoramaScene() {
+  if (panorama) return panorama;
+  if (!panoramaPromise) {
+    panoramaPromise = import('./scene/panoramaScene.js').then(({ createPanoramaScene }) => {
+      panorama = createPanoramaScene();
+      panorama.group.visible = state.mode === 'panorama';
+      scene.add(panorama.group);
+      return panorama;
+    });
+  }
+  return panoramaPromise;
+}
 
 // Smooth Camera Flight
 let camAnim = null;
@@ -270,11 +358,13 @@ const LIGHTING_PRESETS = {
   },
 };
 
+const hdriEnvCache = new Map();
+
 async function applyLighting(mode) {
   state.timeOfDay = mode;
   const p = LIGHTING_PRESETS[mode];
   scene.fog.color.setHex(p.skyColor);
-  scene.fog.density = mode === 'apartment' ? 0 : p.fogDensity;
+  scene.fog.density = state.mode === 'apartment' ? 0 : p.fogDensity;
   hemiLight.color.setHex(p.hemiSky);
   hemiLight.groundColor.setHex(p.hemiGround);
   hemiLight.intensity = p.hemiInt;
@@ -282,23 +372,29 @@ async function applyLighting(mode) {
   sunLight.intensity = p.sunInt;
   sunLight.position.set(...p.sunPos);
   scene.environmentIntensity = p.envInt;
-  bloomPass.strength = p.bloom;
+  if (bloomPass) bloomPass.strength = p.bloom;
   renderer.toneMappingExposure = p.exposure;
 
   society.setLightingMode(mode);
-  apartment.setLightingMode(mode);
+  if (apartment) apartment.setLightingMode(mode);
 
   document.querySelectorAll('.light-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.time === mode);
   });
 
   try {
-    const hdrTex = await loadHDRI(HDRI_URLS[mode]);
-    const envRT = pmremGenerator.fromEquirectangular(hdrTex).texture;
-    scene.environment = envRT;
+    let cached = hdriEnvCache.get(mode);
+    if (!cached) {
+      const hdrTex = await loadHDRI(HDRI_URLS[mode]);
+      const envRT = pmremGenerator.fromEquirectangular(hdrTex).texture;
+      cached = { hdrTex, envRT };
+      hdriEnvCache.set(mode, cached);
+    }
+    if (state.timeOfDay !== mode) return;
+    scene.environment = cached.envRT;
     if (state.mode !== 'panorama') {
-      scene.background = hdrTex;
-      scene.backgroundBlurriness = 0.01;
+      scene.background = IS_MOBILE ? cached.envRT : cached.hdrTex;
+      scene.backgroundBlurriness = IS_MOBILE ? 0.04 : 0.01;
     }
   } catch (err) {
     scene.background = new THREE.Color(p.skyColor);
@@ -314,7 +410,7 @@ function setShadowFrustum(mode) {
   sunLight.shadow.camera.updateProjectionMatrix();
 }
 
-function setMode(mode, optionalId = null) {
+async function setMode(mode, optionalId = null) {
   state.mode = mode;
   setWalkMode(false);
   setShadowFrustum(mode);
@@ -334,15 +430,15 @@ function setMode(mode, optionalId = null) {
   if (mode !== 'society') toast.classList.add('hidden');
 
   society.group.visible = mode === 'society';
-  apartment.group.visible = mode === 'apartment';
-  panorama.group.visible = mode === 'panorama';
+  if (apartment) apartment.group.visible = mode === 'apartment';
+  if (panorama) panorama.group.visible = mode === 'panorama';
 
   if (mode === 'society') {
     controls.enabled = true;
     camera.fov = getResponsiveFov(48);
     camera.updateProjectionMatrix();
-    gtaoPass.enabled = true;
-    bloomPass.enabled = true;
+    if (gtaoPass) gtaoPass.enabled = true;
+    if (bloomPass) bloomPass.enabled = true;
     scene.fog.density = LIGHTING_PRESETS[state.timeOfDay].fogDensity;
     controls.maxDistance = 135;
     controls.minDistance = 8;
@@ -352,24 +448,30 @@ function setMode(mode, optionalId = null) {
     controls.enabled = true;
     camera.fov = getResponsiveFov(48);
     camera.updateProjectionMatrix();
-    gtaoPass.enabled = true;
-    bloomPass.enabled = true;
+    if (gtaoPass) gtaoPass.enabled = true;
+    if (bloomPass) bloomPass.enabled = true;
     scene.fog.density = 0;
     controls.maxDistance = 44;
     controls.minDistance = 1.5;
+    await ensureApartmentScene();
+    if (state.mode !== 'apartment') return;
+    apartment.group.visible = true;
     applyLighting(state.timeOfDay);
     setApartmentLayout(optionalId || state.aptLayout);
   } else if (mode === 'panorama') {
     camAnim = null;
     controls.enabled = false;
-    gtaoPass.enabled = false;
-    bloomPass.enabled = false;
+    if (gtaoPass) gtaoPass.enabled = false;
+    if (bloomPass) bloomPass.enabled = false;
     scene.fog.density = 0;
     camera.position.set(0, 0, 0);
     camera.fov = getResponsiveFov(62, 74);
     camera.updateProjectionMatrix();
     panoYaw = 0;
     panoPitch = 0;
+    await ensurePanoramaScene();
+    if (state.mode !== 'panorama') return;
+    panorama.group.visible = true;
     openPanorama(optionalId || state.activePanoId);
   }
 
@@ -415,7 +517,7 @@ function selectUnit(unit, focusCamera = false) {
 // Apartment Logic
 function setApartmentLayout(layoutType) {
   state.aptLayout = layoutType === '4BHK' ? '4BHK' : '3BHK';
-  apartment.build(state.aptLayout);
+  if (apartment) apartment.build(state.aptLayout);
   document.getElementById('apt-title').textContent = `${APARTMENT_SPECS[state.aptLayout].label} · ${APARTMENT_SPECS[state.aptLayout].area}`;
   renderLayoutTabs();
   renderRoomPresets();
@@ -483,7 +585,8 @@ function setWalkMode(enabled) {
 // 360° Panorama Logic
 async function openPanorama(panoId) {
   state.activePanoId = panoId;
-  const sceneMeta = await panorama.setPanorama(panoId);
+  const pano = await ensurePanoramaScene();
+  const sceneMeta = await pano.setPanorama(panoId);
   document.getElementById('pano-title').textContent = sceneMeta.title;
   document.getElementById('pano-subtitle').textContent = sceneMeta.subtitle;
   renderPanoramaList();
@@ -511,7 +614,7 @@ function rebuildLabels() {
         pos: new THREE.Vector3(am.position[0], am.position[1] + 2.2, am.position[2]),
       });
     });
-  } else if (state.mode === 'apartment') {
+  } else if (state.mode === 'apartment' && apartment) {
     const anchors = apartment.getRoomAnchors();
     anchors.forEach((rm) => {
       const el = document.createElement('button');
@@ -521,7 +624,7 @@ function rebuildLabels() {
       labelsLayer.appendChild(el);
       activePinElements.push({ el, pos: rm.pos });
     });
-  } else if (state.mode === 'panorama') {
+  } else if (state.mode === 'panorama' && panorama) {
     const anchors = panorama.getHotspotAnchors();
     anchors.forEach((hs) => {
       const el = document.createElement('button');
@@ -750,7 +853,7 @@ function renderFinishSwatches() {
     sw.title = fm.name;
     sw.addEventListener('click', () => {
       state.floorMatId = fm.id;
-      apartment.setFloorMaterial(fm.id);
+      if (apartment) apartment.setFloorMaterial(fm.id);
       renderFinishSwatches();
     });
     floorRow.appendChild(sw);
@@ -765,7 +868,7 @@ function renderFinishSwatches() {
     sw.title = wp.name;
     sw.addEventListener('click', () => {
       state.wallPaletteId = wp.id;
-      apartment.setWallPalette(wp.id);
+      if (apartment) apartment.setWallPalette(wp.id);
       renderFinishSwatches();
     });
     wallRow.appendChild(sw);
@@ -875,12 +978,12 @@ document.getElementById('close-amenity-toast').addEventListener('click', () => {
 document.getElementById('btn-toggle-furnished').addEventListener('click', (e) => {
   state.furnished = !state.furnished;
   e.currentTarget.classList.toggle('active', state.furnished);
-  apartment.setFurnished(state.furnished);
+  if (apartment) apartment.setFurnished(state.furnished);
 });
 document.getElementById('btn-toggle-cutaway').addEventListener('click', (e) => {
   state.cutaway = !state.cutaway;
   e.currentTarget.classList.toggle('active', state.cutaway);
-  apartment.setCutaway(state.cutaway);
+  if (apartment) apartment.setCutaway(state.cutaway);
 });
 document.getElementById('btn-toggle-walk').addEventListener('click', () => setWalkMode(!state.walkMode));
 document.getElementById('btn-exit-walk').addEventListener('click', () => setWalkMode(false));
@@ -947,9 +1050,9 @@ function handleResize() {
   }
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
-  composer.setSize(w, h);
-  gtaoPass.setSize(w, h);
-  bloomPass.resolution.set(w, h);
+  if (composer) composer.setSize(w, h);
+  if (gtaoPass) gtaoPass.setSize(w, h);
+  if (bloomPass) bloomPass.resolution.set(w, h);
   syncLayoutMetrics();
 }
 
@@ -977,10 +1080,16 @@ society.highlightUnit(state.selectedUnit.id);
 applyLighting('day');
 rebuildLabels();
 
-// Animation Loop
+// Animation Loop (pauses cleanly when tab/app is backgrounded)
 const clock = new THREE.Clock();
+let rafId = null;
+
 function animate() {
-  requestAnimationFrame(animate);
+  if (document.hidden) {
+    rafId = null;
+    return;
+  }
+  rafId = requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
@@ -1029,8 +1138,19 @@ function animate() {
     controls.update();
   }
 
-  composer.render();
+  if (composer && state.mode !== 'panorama') {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
   updateLabelsProjection();
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && rafId === null) {
+    clock.getDelta();
+    animate();
+  }
+});
 
 animate();

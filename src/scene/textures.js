@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
-function makeCanvas(size = 512) {
+const IS_MOBILE =
+  typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+function makeCanvas(size = 256) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -12,7 +15,7 @@ function toTexture(canvas, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 8;
+  tex.anisotropy = IS_MOBILE ? 2 : 4;
   if (srgb) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -52,7 +55,7 @@ function fbm(x, y, octaves = 4) {
 }
 
 export function createMarbleTextures(repeat = 4) {
-  const size = 512;
+  const size = 256;
   const { canvas: colC, ctx: col } = makeCanvas(size);
   const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
@@ -63,7 +66,7 @@ export function createMarbleTextures(repeat = 4) {
     for (let x = 0; x < size; x++) {
       const nx = (x / size) * 5;
       const ny = (y / size) * 5;
-      const n = fbm(nx, ny, 4);
+      const n = fbm(nx, ny, 3);
       const vein = Math.abs(Math.sin((nx * 1.4 + ny * 0.9 + n * 3.8) * Math.PI));
       const fineVein = Math.pow(1 - vein, 5.5);
       const goldVein = Math.pow(1 - Math.abs(Math.sin((nx * 0.7 - ny * 1.1 + n * 4.5) * Math.PI)), 9);
@@ -91,14 +94,15 @@ export function createMarbleTextures(repeat = 4) {
 
   // Subtle large-format marble slab joints
   col.strokeStyle = 'rgba(145, 136, 122, 0.28)';
-  col.lineWidth = 2;
+  col.lineWidth = 1.5;
   bump.strokeStyle = 'rgb(110, 110, 110)';
-  bump.lineWidth = 2;
-  for (let i = 0; i < size; i += 256) {
-    col.strokeRect(i, 0, 256, 256);
-    col.strokeRect(i, 256, 256, 256);
-    bump.strokeRect(i, 0, 256, 256);
-    bump.strokeRect(i, 256, 256, 256);
+  bump.lineWidth = 1.5;
+  const half = size / 2;
+  for (let i = 0; i < size; i += half) {
+    col.strokeRect(i, 0, half, half);
+    col.strokeRect(i, half, half, half);
+    bump.strokeRect(i, 0, half, half);
+    bump.strokeRect(i, half, half, half);
   }
 
   return {
@@ -108,44 +112,54 @@ export function createMarbleTextures(repeat = 4) {
 }
 
 export function createWoodTextures(repeatX = 4, repeatY = 4, tint = { r: 158, g: 106, b: 64 }) {
-  const size = 512;
+  const size = 256;
   const { canvas: colC, ctx: col } = makeCanvas(size);
   const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
-  const plankH = 64;
+  const img = col.createImageData(size, size);
+  const bImg = bump.createImageData(size, size);
+
+  const plankH = 32;
   const planks = size / plankH;
 
   for (let p = 0; p < planks; p++) {
     const y0 = p * plankH;
     const toneShift = (hash2(p, 3.1) - 0.5) * 24;
-    const xSplit = Math.floor(hash2(p, 9.7) * size);
 
     for (let y = y0; y < y0 + plankH; y++) {
       for (let x = 0; x < size; x++) {
         const grain = fbm((x / size) * 2.5 + p * 7, (y / size) * 28, 3);
-        const streak = Math.sin((y * 0.45 + grain * 10) * 0.6) * 0.5 + 0.5;
+        const streak = Math.sin((y * 0.65 + grain * 10) * 0.6) * 0.5 + 0.5;
         const shade = (grain - 0.5) * 26 + (streak - 0.5) * 14 + toneShift;
 
-        col.fillStyle = `rgb(${Math.min(255, Math.max(0, tint.r + shade))}, ${Math.min(
-          255,
-          Math.max(0, tint.g + shade * 0.78)
-        )}, ${Math.min(255, Math.max(0, tint.b + shade * 0.55))})`;
-        col.fillRect(x, y, 1, 1);
+        const idx = (y * size + x) * 4;
+        img.data[idx] = Math.min(255, Math.max(0, tint.r + shade));
+        img.data[idx + 1] = Math.min(255, Math.max(0, tint.g + shade * 0.78));
+        img.data[idx + 2] = Math.min(255, Math.max(0, tint.b + shade * 0.55));
+        img.data[idx + 3] = 255;
 
         const bVal = Math.floor(170 + (grain - 0.5) * 60);
-        bump.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
-        bump.fillRect(x, y, 1, 1);
+        bImg.data[idx] = bVal;
+        bImg.data[idx + 1] = bVal;
+        bImg.data[idx + 2] = bVal;
+        bImg.data[idx + 3] = 255;
       }
     }
+  }
 
-    // Plank horizontal seam + staggered end joint
+  col.putImageData(img, 0, 0);
+  bump.putImageData(bImg, 0, 0);
+
+  for (let p = 0; p < planks; p++) {
+    const y0 = p * plankH;
+    const xSplit = Math.floor(hash2(p, 9.7) * size);
     col.fillStyle = 'rgba(42, 26, 15, 0.55)';
-    col.fillRect(0, y0, size, 2);
-    col.fillRect(xSplit, y0, 2, plankH);
+    col.fillRect(0, y0, size, 1.5);
+    col.fillRect(xSplit, y0, 1.5, plankH);
 
     bump.fillStyle = 'rgb(70,70,70)';
-    bump.fillRect(0, y0, size, 2);
-    bump.fillRect(xSplit, y0, 2, plankH);
+    bump.fillRect(0, y0, size, 1.5);
+    bump.fillRect(xSplit, y0, 1.5, plankH);
   }
 
   return {

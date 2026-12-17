@@ -3,13 +3,38 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 
-const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('./draco/');
+export const IS_MOBILE =
+  typeof navigator !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (typeof window !== 'undefined' && window.innerWidth <= 768 && 'ontouchstart' in window));
 
-const gltfLoader = new GLTFLoader();
+const loadListeners = new Set();
+let lastProgress = { loaded: 0, total: 0, done: false };
+
+export function onAssetProgress(cb) {
+  loadListeners.add(cb);
+  cb(lastProgress);
+  return () => loadListeners.delete(cb);
+}
+
+function notifyProgress(loaded, total, done) {
+  lastProgress = { loaded, total, done };
+  loadListeners.forEach((cb) => cb(lastProgress));
+}
+
+const loadingManager = new THREE.LoadingManager(
+  () => notifyProgress(lastProgress.total || 1, lastProgress.total || 1, true),
+  (_url, itemsLoaded, itemsTotal) => notifyProgress(itemsLoaded, itemsTotal, itemsLoaded >= itemsTotal)
+);
+
+const dracoLoader = new DRACOLoader(loadingManager);
+dracoLoader.setDecoderPath('./draco/');
+dracoLoader.preload();
+
+const gltfLoader = new GLTFLoader(loadingManager);
 gltfLoader.setDRACOLoader(dracoLoader);
-const rgbeLoader = new RGBELoader();
-const texLoader = new THREE.TextureLoader();
+const rgbeLoader = new RGBELoader(loadingManager);
+const texLoader = new THREE.TextureLoader(loadingManager);
 
 const modelCache = new Map();
 const hdriCache = new Map();
@@ -63,7 +88,7 @@ export function loadPBRTextureSet(slug, repeatX = 4, repeatY = 4) {
           t.wrapS = THREE.RepeatWrapping;
           t.wrapT = THREE.RepeatWrapping;
           t.repeat.set(repeatX, repeatY);
-          t.anisotropy = 8;
+          t.anisotropy = IS_MOBILE ? 2 : 4;
           if (srgb) t.colorSpace = THREE.SRGBColorSpace;
           resolve(t);
         },
@@ -75,7 +100,7 @@ export function loadPBRTextureSet(slug, repeatX = 4, repeatY = 4) {
   const promise = Promise.all([
     loadTex(`./assets/textures/${slug}/diff.jpg`, true),
     loadTex(`./assets/textures/${slug}/nor.jpg`, false),
-    loadTex(`./assets/textures/${slug}/rough.jpg`, false),
+    IS_MOBILE ? Promise.resolve(null) : loadTex(`./assets/textures/${slug}/rough.jpg`, false),
   ]).then(([map, normalMap, roughnessMap]) => ({ map, normalMap, roughnessMap }));
 
   pbrCache.set(key, promise);
@@ -83,14 +108,15 @@ export function loadPBRTextureSet(slug, repeatX = 4, repeatY = 4) {
 }
 
 /**
- * Loads a Poly Haven glTF model and returns a factory function that clones it
- * normalized to `targetHeight` (meters) with its base resting at y = 0.
+ * Loads an optimized Draco-compressed glTF/GLB model and returns a factory function
+ * that clones it normalized to `targetHeight` (meters) with its base resting at y = 0.
  */
-export function loadGLTFModel(slug, targetHeight = 1.0) {
-  const key = `${slug}:${targetHeight}`;
+export function loadGLTFModel(slug, targetHeight = 1.0, options = {}) {
+  const { castShadow = !IS_MOBILE, receiveShadow = true } = options;
+  const key = `${slug}:${targetHeight}:${castShadow ? 1 : 0}`;
   if (modelCache.has(key)) return modelCache.get(key);
 
-  const url = `./assets/models/${slug}/${slug}_1k.gltf`;
+  const url = `./assets/models/${slug}/${slug}.glb`;
   const promise = new Promise((resolve, reject) => {
     gltfLoader.load(
       url,
@@ -113,8 +139,8 @@ export function loadGLTFModel(slug, targetHeight = 1.0) {
 
         wrapper.traverse((obj) => {
           if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+            obj.castShadow = castShadow;
+            obj.receiveShadow = receiveShadow;
           }
         });
 
@@ -163,8 +189,8 @@ export function loadCarGLB(url = './assets/models/car/ferrari.glb', targetLength
 
         wrapper.traverse((obj) => {
           if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+            obj.castShadow = !IS_MOBILE && obj.name === 'body';
+            obj.receiveShadow = !IS_MOBILE;
           }
         });
 
@@ -175,7 +201,7 @@ export function loadCarGLB(url = './assets/models/car/ferrari.glb', targetLength
               color: paintHex,
               metalness: 0.72,
               roughness: 0.16,
-              clearcoat: 1.0,
+              clearcoat: IS_MOBILE ? 0 : 1.0,
               clearcoatRoughness: 0.06,
             });
             clone.traverse((obj) => {

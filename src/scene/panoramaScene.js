@@ -45,8 +45,6 @@ export function createPanoramaScene() {
     });
   }
 
-  setPanorama(PANORAMA_SCENES[0].id);
-
   return {
     group,
     setPanorama,

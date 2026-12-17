@@ -8,7 +8,7 @@ import {
   createGateSignTexture,
   createTowerSignTexture,
 } from './textures.js';
-import { loadPBRTextureSet, loadGLTFModel, loadCarGLB } from './assetLoader.js';
+import { loadPBRTextureSet, loadGLTFModel, loadCarGLB, IS_MOBILE } from './assetLoader.js';
 
 export function createSocietyScene(inventory) {
   const group = new THREE.Group();
@@ -199,11 +199,19 @@ export function createSocietyScene(inventory) {
   ];
 
   Promise.all([
-    loadGLTFModel('jacaranda_tree', 6.8).catch(() => null),
-    loadGLTFModel('island_tree_01', 6.0).catch(() => null),
-    loadGLTFModel('shrub_01', 1.25).catch(() => null),
+    loadGLTFModel('jacaranda_tree', 6.8, { castShadow: false, receiveShadow: false }).catch(() => null),
+    loadGLTFModel('island_tree_01', 6.0, { castShadow: false, receiveShadow: false }).catch(() => null),
+    loadGLTFModel('shrub_01', 1.25, { castShadow: false }).catch(() => null),
     loadGLTFModel('outdoor_table_chair_set_01', 0.92).catch(() => null),
   ]).then(([makeJacaranda, makeIslandTree, makeShrub, makePatio]) => {
+    const treeShadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+    });
+    const treeShadowGeo = new THREE.PlaneGeometry(5.6, 5.6);
+
     treeCoords.forEach(([x, z], idx) => {
       const factory = idx % 2 === 0 ? makeJacaranda || makeIslandTree : makeIslandTree || makeJacaranda;
       if (factory) {
@@ -211,9 +219,16 @@ export function createSocietyScene(inventory) {
         const scaleJitter = 0.85 + ((idx * 17) % 28) / 100;
         tree.scale.setScalar(scaleJitter);
         const isOnPodium = Math.abs(x) < 36 && z > -32 && z < 20;
-        tree.position.set(x, isOnPodium ? 1.26 : 0.05, z);
+        const baseY = isOnPodium ? 1.26 : 0.05;
+        tree.position.set(x, baseY, z);
         tree.rotation.y = (idx * 1.37) % (Math.PI * 2);
         group.add(tree);
+
+        const ts = new THREE.Mesh(treeShadowGeo, treeShadowMat);
+        ts.rotation.x = -Math.PI / 2;
+        ts.position.set(x, baseY + 0.03, z);
+        ts.scale.setScalar(scaleJitter);
+        group.add(ts);
       }
     });
 
@@ -1373,11 +1388,11 @@ function buildArchitecturalTower(
 
   // Real Poly Haven Rooftop Lounge Sofas, Patio Sets, Plants & Shrubs
   Promise.all([
-    loadGLTFModel('sofa_03', 0.84).catch(() => null),
-    loadGLTFModel('modern_coffee_table_01', 0.42).catch(() => null),
-    loadGLTFModel('outdoor_table_chair_set_01', 0.88).catch(() => null),
-    loadGLTFModel('potted_plant_01', 1.25).catch(() => null),
-    loadGLTFModel('shrub_01', 0.95).catch(() => null),
+    loadGLTFModel('sofa_03', 0.84, { castShadow: false }).catch(() => null),
+    loadGLTFModel('modern_coffee_table_01', 0.42, { castShadow: false }).catch(() => null),
+    loadGLTFModel('outdoor_table_chair_set_01', 0.88, { castShadow: false }).catch(() => null),
+    loadGLTFModel('potted_plant_01', 1.25, { castShadow: false }).catch(() => null),
+    loadGLTFModel('shrub_01', 0.95, { castShadow: false }).catch(() => null),
   ]).then(([makeSofa, makeCoffee, makePatio, makePlant, makeShrub]) => {
     if (makeSofa) {
       const s1 = makeSofa();
@@ -1476,8 +1491,8 @@ function buildAllFlatInteriors(societyGroup, nightGlowMaterials, towerFloorGroup
 
     const mkInst = (geo, mat, mult = 1, shadow = false) => {
       const m = new THREE.InstancedMesh(geo, mat, count * mult);
-      m.castShadow = shadow;
-      m.receiveShadow = true;
+      m.castShadow = !IS_MOBILE && shadow;
+      m.receiveShadow = !IS_MOBILE;
       fGroup.add(m);
       return m;
     };
