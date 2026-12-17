@@ -418,35 +418,6 @@ body,
   gap: 6px;
 }
 
-.pano-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pano-item {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-main);
-  padding: 10px 12px;
-  border-radius: 10px;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.pano-item span {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.pano-item.active {
-  border-color: var(--gold);
-  background: var(--gold-soft);
-}
-
 .pill-btn {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
@@ -635,7 +606,7 @@ body,
 
 .unit-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-top: 4px;
 }

@@ -113,7 +113,6 @@ export const AMENITIES = [
     position: [0, 3.8, 14.5],
     cameraPos: [12, 8.5, 27],
     target: [0, 2.5, 14.5],
-    panoId: 'society_pool',
   },
   {
     id: 'pool',
@@ -123,7 +122,6 @@ export const AMENITIES = [
     position: [-23, 1.5, 11],
     cameraPos: [-35, 10.5, 22],
     target: [-23, 1.2, 11],
-    panoId: 'society_pool',
   },
   {
     id: 'lawn',
@@ -133,7 +131,6 @@ export const AMENITIES = [
     position: [0, 1.5, -2],
     cameraPos: [14, 13, 12],
     target: [0, 1.5, -2],
-    panoId: 'society_pool',
   },
   {
     id: 'temple',
@@ -176,86 +173,21 @@ export const WALL_PALETTES = [
   { id: 'sage', name: 'Sage Stone', color: 0xd9e0d5 },
 ];
 
-export const PANORAMA_SCENES = [
-  {
-    id: 'living_3bhk',
-    title: '3BHK Grand Living & Dining',
-    subtitle: 'Calacatta Marble · Golden Hour',
-    url: './panoramas/living_3bhk.jpg',
-    hotspots: [
-      { label: 'Modular Kitchen →', yaw: -0.95, pitch: -0.05, target: 'kitchen_island' },
-      { label: 'Master Suite →', yaw: 1.15, pitch: -0.04, target: 'master_suite' },
-      { label: 'Society Pool & Clubhouse ↗', yaw: 0.05, pitch: 0.02, target: 'society_pool' },
-    ],
-  },
-  {
-    id: 'kitchen_island',
-    title: 'Modular Island Kitchen',
-    subtitle: 'Quartz Waterfall Island · Fluted Oak',
-    url: './panoramas/kitchen_island.jpg',
-    hotspots: [
-      { label: '← Back to Living Pavilion', yaw: 1.2, pitch: -0.04, target: 'living_3bhk' },
-      { label: 'Guest & Study Suite →', yaw: -1.1, pitch: -0.05, target: 'bedroom_guest' },
-    ],
-  },
-  {
-    id: 'master_suite',
-    title: 'Primary Master Suite',
-    subtitle: 'Herringbone Oak · Corner Skyline Glass',
-    url: './panoramas/master_suite.jpg',
-    hotspots: [
-      { label: '← Living & Dining', yaw: -1.1, pitch: -0.04, target: 'living_3bhk' },
-      { label: 'Bedroom 2 / Study →', yaw: 1.0, pitch: -0.04, target: 'bedroom_guest' },
-    ],
-  },
-  {
-    id: 'bedroom_guest',
-    title: 'Bedroom & Executive Study',
-    subtitle: 'Queen Suite · Sunlit Work Nook',
-    url: './panoramas/bedroom_guest.jpg',
-    hotspots: [
-      { label: '← Primary Suite', yaw: -1.0, pitch: -0.04, target: 'master_suite' },
-      { label: '4BHK Sky Villa Pavilion →', yaw: 0.9, pitch: -0.03, target: 'living_4bhk' },
-    ],
-  },
-  {
-    id: 'living_4bhk',
-    title: '4BHK Sky Villa Pavilion',
-    subtitle: 'Double-Bay Lounge · Sunset Sky Terrace',
-    url: './panoramas/living_4bhk.jpg',
-    hotspots: [
-      { label: 'Chef Island Kitchen →', yaw: -0.9, pitch: -0.05, target: 'kitchen_island' },
-      { label: 'Primary Master Suite →', yaw: 1.05, pitch: -0.04, target: 'master_suite' },
-      { label: 'Society Podium & Pool ↗', yaw: 0.05, pitch: 0.02, target: 'society_pool' },
-    ],
-  },
-  {
-    id: 'society_pool',
-    title: 'Podium Pool & Clubhouse Deck',
-    subtitle: 'Infinity Edge Pool · Landscaped Towers',
-    url: './panoramas/society_pool.jpg',
-    hotspots: [
-      { label: 'Step into 3BHK Living →', yaw: 0.7, pitch: 0.04, target: 'living_3bhk' },
-      { label: 'Step into 4BHK Sky Villa →', yaw: -0.7, pitch: 0.04, target: 'living_4bhk' },
-    ],
-  },
-];
-
 export const APARTMENT_SPECS = {
   '3BHK': {
     type: '3BHK',
     label: '3BHK Luxe',
     area: '1,740 sq.ft.',
     rooms: [
-      { id: 'dollhouse', name: '3D Floor Plan', dims: '3 Bed · 3 Bath · 1,740 sq.ft.', desc: 'Complete 3BHK corner residence with main foyer, 3 full bedrooms, 3 baths, island kitchen, living-dining, and deck balcony.', cam: [17, 15, 18], target: [0, 0.5, 0], panoId: 'living_3bhk' },
-      { id: 'blueprint', name: 'Top Blueprint', dims: '1,740 sq.ft. Built-up', desc: 'Overhead architectural plan showing private bedroom wings and zero-wastage circulation.', cam: [0, 26, 0.01], target: [0, 0, 0], panoId: 'living_3bhk' },
-      { id: 'foyer', name: 'Main Entrance', dims: "6' × 5' Foyer", desc: 'Grand teakwood main entrance door with smart digital lock opening into the dining and living pavilion.', cam: [-1.85, 2.15, -7.1], target: [-0.8, 1.0, -1.2], panoId: 'living_3bhk' },
-      { id: 'living', name: 'Living & Dining', dims: "22' × 14'", desc: 'Expansive living-dining pavilion opening onto the timber deck balcony.', cam: [-0.2, 2.2, 4.4], target: [-0.5, 0.95, -2.5], panoId: 'living_3bhk' },
-      { id: 'kitchen', name: 'Island Kitchen', dims: "12' × 9.5'", desc: 'Quartz waterfall island, walnut cabinetry, built-in appliances, and dry utility.', cam: [-3.2, 2.15, -0.4], target: [-6.5, 0.95, -3.8], panoId: 'kitchen_island' },
-      { id: 'master', name: 'Master Suite (B1)', dims: "15' × 12'", desc: 'Primary king suite with walk-in wardrobe, study corner, and en-suite bath.', cam: [3.2, 2.15, -0.7], target: [6.5, 0.95, -3.2], panoId: 'master_suite' },
-      { id: 'bed2', name: 'Guest Suite (B2)', dims: "12.5' × 11'", desc: 'Second full bedroom with queen bed, wardrobe wall, and sunlit window.', cam: [3.2, 2.15, 0.7], target: [6.5, 0.95, 3.2], panoId: 'bedroom_guest' },
-      { id: 'bed3', name: 'Kids / Study (B3)', dims: "11.5' × 10'", desc: 'Third bedroom positioned off the left corridor with bed, study desk, and bath.', cam: [-3.2, 2.15, 0.7], target: [-6.2, 0.95, 3.4], panoId: 'bedroom_guest' },
-      { id: 'balcony', name: 'Sky Deck Balcony', dims: "16' × 5.5'", desc: 'Timber-deck balcony with frameless glass railing and outdoor seating.', cam: [2.0, 2.1, 6.8], target: [-2.2, 0.95, 4.8], panoId: 'society_pool' },
+      { id: 'dollhouse', name: '3D Floor Plan', dims: '3 Bed · 3 Bath · 1,740 sq.ft.', desc: 'Complete 3BHK corner residence with main foyer, 3 full bedrooms, 3 baths, island kitchen, living-dining, and deck balcony.', cam: [17, 15, 18], target: [0, 0.5, 0] },
+      { id: 'blueprint', name: 'Top Blueprint', dims: '1,740 sq.ft. Built-up', desc: 'Overhead architectural plan showing private bedroom wings and zero-wastage circulation.', cam: [0, 26, 0.01], target: [0, 0, 0] },
+      { id: 'foyer', name: 'Main Entrance', dims: "6' × 5' Foyer", desc: 'Grand teakwood main entrance door with smart digital lock opening into the dining and living pavilion.', cam: [-1.85, 2.15, -7.1], target: [-0.8, 1.0, -1.2] },
+      { id: 'living', name: 'Living & Dining', dims: "22' × 14'", desc: 'Expansive living-dining pavilion opening onto the timber deck balcony.', cam: [-0.2, 2.2, 4.4], target: [-0.5, 0.95, -2.5] },
+      { id: 'kitchen', name: 'Island Kitchen', dims: "12' × 9.5'", desc: 'Quartz waterfall island, walnut cabinetry, built-in appliances, and dry utility.', cam: [-3.2, 2.15, -0.4], target: [-6.5, 0.95, -3.8] },
+      { id: 'master', name: 'Master Suite (B1)', dims: "15' × 12'", desc: 'Primary king suite with walk-in wardrobe, study corner, and en-suite bath.', cam: [3.2, 2.15, -0.7], target: [6.5, 0.95, -3.2] },
+      { id: 'bed2', name: 'Guest Suite (B2)', dims: "12.5' × 11'", desc: 'Second full bedroom with queen bed, wardrobe wall, and sunlit window.', cam: [3.2, 2.15, 0.7], target: [6.5, 0.95, 3.2] },
+      { id: 'bed3', name: 'Kids / Study (B3)', dims: "11.5' × 10'", desc: 'Third bedroom positioned off the left corridor with bed, study desk, and bath.', cam: [-3.2, 2.15, 0.7], target: [-6.2, 0.95, 3.4] },
+      { id: 'balcony', name: 'Sky Deck Balcony', dims: "16' × 5.5'", desc: 'Timber-deck balcony with frameless glass railing and outdoor seating.', cam: [2.0, 2.1, 6.8], target: [-2.2, 0.95, 4.8] },
     ],
   },
   '4BHK': {
@@ -263,16 +195,16 @@ export const APARTMENT_SPECS = {
     label: '4BHK Sky Villa',
     area: '2,490 sq.ft.',
     rooms: [
-      { id: 'dollhouse', name: '3D Floor Plan', dims: '4 Bed · 4 Bath · 2,490 sq.ft.', desc: 'Flagship 4BHK Sky Villa with main foyer, 4 bedrooms, 4 baths, pavilion living, chef kitchen, and wraparound terrace.', cam: [20, 17, 21], target: [0, 0.5, 0], panoId: 'living_4bhk' },
-      { id: 'blueprint', name: 'Top Blueprint', dims: '2,490 sq.ft. Built-up', desc: 'Full floor-plate perspective showing dual-wing 4-bedroom layout.', cam: [0, 31, 0.01], target: [0, 0, 0], panoId: 'living_4bhk' },
-      { id: 'foyer', name: 'Main Entrance', dims: "7' × 5' Foyer", desc: 'Grand teakwood main entrance door with smart digital lock opening into the 4BHK pavilion.', cam: [-2.45, 2.2, -7.8], target: [-1.2, 1.0, -1.4], panoId: 'living_4bhk' },
-      { id: 'living', name: 'Pavilion Living', dims: "26' × 15.5'", desc: 'Double-bay living and formal dining with panoramic glass opening to the sky terrace.', cam: [-0.2, 2.3, 5.0], target: [-0.5, 0.95, -2.8], panoId: 'living_4bhk' },
-      { id: 'kitchen', name: 'Chef Kitchen', dims: "14' × 10'", desc: 'Gourmet island kitchen with walnut cabinetry, wine bar, and utility deck.', cam: [-3.8, 2.2, -0.5], target: [-7.5, 0.95, -4.4], panoId: 'kitchen_island' },
-      { id: 'master', name: 'Primary Suite (B1)', dims: "17' × 13'", desc: 'Corner master retreat with lounge armchair, walk-in closet, and spa bath.', cam: [3.8, 2.2, -0.8], target: [7.5, 0.95, -3.5], panoId: 'master_suite' },
-      { id: 'bed2', name: 'Junior Suite (B2)', dims: "13.5' × 11.5'", desc: 'Second bedroom suite with queen bed, dresser, and private balcony access.', cam: [3.8, 2.2, 0.8], target: [7.5, 0.95, 3.6], panoId: 'bedroom_guest' },
-      { id: 'bed3', name: 'Guest Suite (B3)', dims: "12.5' × 10.5'", desc: 'Third bedroom in the west wing with plush bed, wardrobe, and attached bath.', cam: [-3.8, 2.2, 0.8], target: [-7.4, 0.95, 3.8], panoId: 'bedroom_guest' },
-      { id: 'bed4', name: 'Study / Bed 4 (B4)', dims: "12' × 10'", desc: 'Fourth bedroom / executive home office suite with daybed and study desk.', cam: [0.5, 2.2, -1.8], target: [2.2, 0.95, -4.5], panoId: 'bedroom_guest' },
-      { id: 'balcony', name: 'Wraparound Terrace', dims: "24' × 6.5'", desc: 'Expansive sky terrace with outdoor dining lounge and panoramic planters.', cam: [2.4, 2.2, 7.6], target: [-2.6, 0.95, 5.5], panoId: 'society_pool' },
+      { id: 'dollhouse', name: '3D Floor Plan', dims: '4 Bed · 4 Bath · 2,490 sq.ft.', desc: 'Flagship 4BHK Sky Villa with main foyer, 4 bedrooms, 4 baths, pavilion living, chef kitchen, and wraparound terrace.', cam: [20, 17, 21], target: [0, 0.5, 0] },
+      { id: 'blueprint', name: 'Top Blueprint', dims: '2,490 sq.ft. Built-up', desc: 'Full floor-plate perspective showing dual-wing 4-bedroom layout.', cam: [0, 31, 0.01], target: [0, 0, 0] },
+      { id: 'foyer', name: 'Main Entrance', dims: "7' × 5' Foyer", desc: 'Grand teakwood main entrance door with smart digital lock opening into the 4BHK pavilion.', cam: [-2.45, 2.2, -7.8], target: [-1.2, 1.0, -1.4] },
+      { id: 'living', name: 'Pavilion Living', dims: "26' × 15.5'", desc: 'Double-bay living and formal dining with panoramic glass opening to the sky terrace.', cam: [-0.2, 2.3, 5.0], target: [-0.5, 0.95, -2.8] },
+      { id: 'kitchen', name: 'Chef Kitchen', dims: "14' × 10'", desc: 'Gourmet island kitchen with walnut cabinetry, wine bar, and utility deck.', cam: [-3.8, 2.2, -0.5], target: [-7.5, 0.95, -4.4] },
+      { id: 'master', name: 'Primary Suite (B1)', dims: "17' × 13'", desc: 'Corner master retreat with lounge armchair, walk-in closet, and spa bath.', cam: [3.8, 2.2, -0.8], target: [7.5, 0.95, -3.5] },
+      { id: 'bed2', name: 'Junior Suite (B2)', dims: "13.5' × 11.5'", desc: 'Second bedroom suite with queen bed, dresser, and private balcony access.', cam: [3.8, 2.2, 0.8], target: [7.5, 0.95, 3.6] },
+      { id: 'bed3', name: 'Guest Suite (B3)', dims: "12.5' × 10.5'", desc: 'Third bedroom in the west wing with plush bed, wardrobe, and attached bath.', cam: [-3.8, 2.2, 0.8], target: [-7.4, 0.95, 3.8] },
+      { id: 'bed4', name: 'Study / Bed 4 (B4)', dims: "12' × 10'", desc: 'Fourth bedroom / executive home office suite with daybed and study desk.', cam: [0.5, 2.2, -1.8], target: [2.2, 0.95, -4.5] },
+      { id: 'balcony', name: 'Wraparound Terrace', dims: "24' × 6.5'", desc: 'Expansive sky terrace with outdoor dining lounge and panoramic planters.', cam: [2.4, 2.2, 7.6], target: [-2.6, 0.95, 5.5] },
     ],
   },
 };

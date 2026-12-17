@@ -39,7 +39,6 @@ const texLoader = new THREE.TextureLoader(loadingManager);
 const modelCache = new Map();
 const hdriCache = new Map();
 const pbrCache = new Map();
-const panoCache = new Map();
 
 export function loadHDRI(url) {
   if (hdriCache.has(url)) return hdriCache.get(url);
@@ -55,24 +54,6 @@ export function loadHDRI(url) {
     );
   });
   hdriCache.set(url, promise);
-  return promise;
-}
-
-export function loadPanoramaTexture(url) {
-  if (panoCache.has(url)) return panoCache.get(url);
-  const promise = new Promise((resolve, reject) => {
-    texLoader.load(
-      url,
-      (tex) => {
-        tex.mapping = THREE.EquirectangularReflectionMapping;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        resolve(tex);
-      },
-      undefined,
-      reject
-    );
-  });
-  panoCache.set(url, promise);
   return promise;
 }
 

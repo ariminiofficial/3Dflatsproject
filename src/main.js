@@ -8,7 +8,6 @@ import {
   FLOOR_MATERIALS,
   WALL_PALETTES,
   APARTMENT_SPECS,
-  PANORAMA_SCENES,
   generateInventory,
 } from './data/projectData.js';
 import { loadHDRI, onAssetProgress, IS_MOBILE } from './scene/assetLoader.js';
@@ -17,13 +16,12 @@ import { createSocietyScene } from './scene/societyScene.js';
 // Application State
 const inventory = generateInventory();
 const state = {
-  mode: 'society', // 'society' | 'apartment' | 'panorama'
+  mode: 'society', // 'society' | 'apartment'
   timeOfDay: 'day', // 'day' | 'sunset' | 'night'
   selectedTowerId: 'A',
   selectedUnit: inventory.find((u) => u.id === 'A-701') || inventory[0],
   aptLayout: '3BHK',
   activeRoomId: 'dollhouse',
-  activePanoId: 'living_3bhk',
   floorMatId: FLOOR_MATERIALS[0].id,
   wallPaletteId: WALL_PALETTES[0].id,
   furnished: true,
@@ -132,7 +130,6 @@ if (!IS_MOBILE) {
     gtaoPass.output = GTAOPass.OUTPUT.Default;
     gtaoPass.blendIntensity = 0.65;
     gtaoPass.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.5, thickness: 1.2, samples: 8 });
-    gtaoPass.enabled = state.mode !== 'panorama';
     composer.addPass(gtaoPass);
 
     bloomPass = new UnrealBloomPass(
@@ -141,7 +138,6 @@ if (!IS_MOBILE) {
       0.26,
       1.45
     );
-    bloomPass.enabled = state.mode !== 'panorama';
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
   });
@@ -177,7 +173,7 @@ const fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.35);
 fillLight.position.set(-40, 25, -35);
 scene.add(fillLight);
 
-// Create Society 3D Scene upfront; lazy-load Apartment & Panorama on demand
+// Create Society 3D Scene upfront; lazy-load Apartment on demand
 const society = createSocietyScene(inventory);
 scene.add(society.group);
 
@@ -201,21 +197,6 @@ async function ensureApartmentScene() {
   return apartmentPromise;
 }
 
-let panorama = null;
-let panoramaPromise = null;
-async function ensurePanoramaScene() {
-  if (panorama) return panorama;
-  if (!panoramaPromise) {
-    panoramaPromise = import('./scene/panoramaScene.js').then(({ createPanoramaScene }) => {
-      panorama = createPanoramaScene();
-      panorama.group.visible = state.mode === 'panorama';
-      scene.add(panorama.group);
-      return panorama;
-    });
-  }
-  return panoramaPromise;
-}
-
 // Smooth Camera Flight
 let camAnim = null;
 function flyTo(posArr, targetArr, durationMs = 850) {
@@ -229,12 +210,10 @@ function flyTo(posArr, targetArr, durationMs = 850) {
   };
 }
 
-// First-Person Walk & Panorama Drag State
+// First-Person Walk Drag State
 const keysPressed = new Set();
 let walkYaw = 0;
 let walkPitch = 0;
-let panoYaw = 0;
-let panoPitch = 0;
 let isDraggingLook = false;
 let prevMouse = { x: 0, y: 0 };
 
@@ -248,41 +227,25 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keysPressed.delete(e.code));
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (state.walkMode || state.mode === 'panorama') {
+  if (state.walkMode) {
     isDraggingLook = true;
     prevMouse = { x: e.clientX, y: e.clientY };
   }
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (!isDraggingLook) return;
+  if (!isDraggingLook || !state.walkMode) return;
   const dx = e.clientX - prevMouse.x;
   const dy = e.clientY - prevMouse.y;
   prevMouse = { x: e.clientX, y: e.clientY };
 
-  if (state.mode === 'panorama') {
-    panoYaw += dx * 0.0045;
-    panoPitch = Math.max(-0.62, Math.min(0.62, panoPitch + dy * 0.0045));
-  } else if (state.walkMode) {
-    walkYaw -= dx * 0.004;
-    walkPitch = Math.max(-0.65, Math.min(0.65, walkPitch - dy * 0.004));
-  }
+  walkYaw -= dx * 0.004;
+  walkPitch = Math.max(-0.65, Math.min(0.65, walkPitch - dy * 0.004));
 });
 
 window.addEventListener('pointerup', () => {
   isDraggingLook = false;
 });
-
-renderer.domElement.addEventListener(
-  'wheel',
-  (e) => {
-    if (state.mode !== 'panorama') return;
-    e.preventDefault();
-    camera.fov = Math.max(36, Math.min(78, camera.fov + e.deltaY * 0.03));
-    camera.updateProjectionMatrix();
-  },
-  { passive: false }
-);
 
 // Raycasting for Society Tower Units
 const raycaster = new THREE.Raycaster();
@@ -392,10 +355,8 @@ async function applyLighting(mode) {
     }
     if (state.timeOfDay !== mode) return;
     scene.environment = cached.envRT;
-    if (state.mode !== 'panorama') {
-      scene.background = IS_MOBILE ? cached.envRT : cached.hdrTex;
-      scene.backgroundBlurriness = IS_MOBILE ? 0.04 : 0.01;
-    }
+    scene.background = IS_MOBILE ? cached.envRT : cached.hdrTex;
+    scene.backgroundBlurriness = IS_MOBILE ? 0.04 : 0.01;
   } catch (err) {
     scene.background = new THREE.Color(p.skyColor);
   }
@@ -421,17 +382,14 @@ async function setMode(mode, optionalId = null) {
 
   const socPanel = document.getElementById('society-inspector');
   const aptPanel = document.getElementById('apartment-inspector');
-  const panoPanel = document.getElementById('panorama-inspector');
   const toast = document.getElementById('amenity-toast');
 
   socPanel.classList.toggle('hidden', mode !== 'society');
   aptPanel.classList.toggle('hidden', mode !== 'apartment');
-  panoPanel.classList.toggle('hidden', mode !== 'panorama');
   if (mode !== 'society') toast.classList.add('hidden');
 
   society.group.visible = mode === 'society';
   if (apartment) apartment.group.visible = mode === 'apartment';
-  if (panorama) panorama.group.visible = mode === 'panorama';
 
   if (mode === 'society') {
     controls.enabled = true;
@@ -458,21 +416,6 @@ async function setMode(mode, optionalId = null) {
     apartment.group.visible = true;
     applyLighting(state.timeOfDay);
     setApartmentLayout(optionalId || state.aptLayout);
-  } else if (mode === 'panorama') {
-    camAnim = null;
-    controls.enabled = false;
-    if (gtaoPass) gtaoPass.enabled = false;
-    if (bloomPass) bloomPass.enabled = false;
-    scene.fog.density = 0;
-    camera.position.set(0, 0, 0);
-    camera.fov = getResponsiveFov(62, 74);
-    camera.updateProjectionMatrix();
-    panoYaw = 0;
-    panoPitch = 0;
-    await ensurePanoramaScene();
-    if (state.mode !== 'panorama') return;
-    panorama.group.visible = true;
-    openPanorama(optionalId || state.activePanoId);
   }
 
   renderDock();
@@ -577,20 +520,9 @@ function setWalkMode(enabled) {
     camera.position.set(-0.2, 1.68, 3.8);
     walkYaw = 0;
     walkPitch = -0.05;
-  } else if (state.mode !== 'panorama') {
+  } else {
     controls.enabled = true;
   }
-}
-
-// 360° Panorama Logic
-async function openPanorama(panoId) {
-  state.activePanoId = panoId;
-  const pano = await ensurePanoramaScene();
-  const sceneMeta = await pano.setPanorama(panoId);
-  document.getElementById('pano-title').textContent = sceneMeta.title;
-  document.getElementById('pano-subtitle').textContent = sceneMeta.subtitle;
-  renderPanoramaList();
-  rebuildLabels();
 }
 
 // Floating 3D Pin Labels
@@ -623,16 +555,6 @@ function rebuildLabels() {
       el.addEventListener('click', () => selectRoomPreset(rm.id));
       labelsLayer.appendChild(el);
       activePinElements.push({ el, pos: rm.pos });
-    });
-  } else if (state.mode === 'panorama' && panorama) {
-    const anchors = panorama.getHotspotAnchors();
-    anchors.forEach((hs) => {
-      const el = document.createElement('button');
-      el.className = 'pin-label';
-      el.innerHTML = `<span class="pin-dot"></span><span>${hs.label}</span>`;
-      el.addEventListener('click', () => openPanorama(hs.target));
-      labelsLayer.appendChild(el);
-      activePinElements.push({ el, pos: hs.pos });
     });
   }
 }
@@ -671,13 +593,6 @@ function focusAmenity(am) {
   document.getElementById('amenity-tag').textContent = am.tag;
   document.getElementById('amenity-name').textContent = am.name;
   document.getElementById('amenity-desc').textContent = am.desc;
-  const panoBtn = document.getElementById('btn-amenity-pano');
-  if (am.panoId) {
-    panoBtn.classList.remove('hidden');
-    panoBtn.onclick = () => setMode('panorama', am.panoId);
-  } else {
-    panoBtn.classList.add('hidden');
-  }
   toast.classList.remove('hidden');
 }
 
@@ -764,8 +679,7 @@ function renderUnitCard() {
       </div>
     </div>
     <div class="unit-actions">
-      <button id="btn-enter-flat" class="cta-btn">3D Floor Plan</button>
-      <button id="btn-enter-pano" class="secondary-btn">360° Photo Tour</button>
+      <button id="btn-enter-flat" class="cta-btn">View 3D Floor Plan</button>
     </div>
   `;
 
@@ -786,9 +700,6 @@ function renderUnitCard() {
   document.getElementById('btn-enter-flat').addEventListener('click', () => {
     state.aptLayout = u.type;
     setMode('apartment', u.type);
-  });
-  document.getElementById('btn-enter-pano').addEventListener('click', () => {
-    setMode('panorama', u.type === '4BHK' ? 'living_4bhk' : 'living_3bhk');
   });
 }
 
@@ -823,24 +734,7 @@ function renderRoomInfo(room) {
     <span class="eyebrow">${room.dims}</span>
     <strong>${room.name}</strong>
     <p style="font-size:12px;color:var(--text-muted);line-height:1.45;">${room.desc}</p>
-    ${room.panoId ? `<button id="btn-room-360" class="cta-btn" style="margin-top:6px;padding:8px 12px;font-size:12px;">Enter 360° Photo View</button>` : ''}
   `;
-  const btn360 = document.getElementById('btn-room-360');
-  if (btn360) {
-    btn360.addEventListener('click', () => setMode('panorama', room.panoId));
-  }
-}
-
-function renderPanoramaList() {
-  const el = document.getElementById('pano-list');
-  el.innerHTML = '';
-  PANORAMA_SCENES.forEach((p) => {
-    const btn = document.createElement('button');
-    btn.className = `pano-item ${state.activePanoId === p.id ? 'active' : ''}`;
-    btn.innerHTML = `<strong>${p.title}</strong><span>${p.subtitle}</span>`;
-    btn.addEventListener('click', () => openPanorama(p.id));
-    el.appendChild(btn);
-  });
 }
 
 function renderFinishSwatches() {
@@ -892,14 +786,6 @@ function renderDock() {
       b.className = `dock-btn ${state.activeRoomId === rm.id ? 'active' : ''}`;
       b.textContent = rm.name;
       b.addEventListener('click', () => selectRoomPreset(rm.id));
-      dock.appendChild(b);
-    });
-  } else {
-    PANORAMA_SCENES.forEach((p) => {
-      const b = document.createElement('button');
-      b.className = `dock-btn ${state.activePanoId === p.id ? 'active' : ''}`;
-      b.textContent = p.title;
-      b.addEventListener('click', () => openPanorama(p.id));
       dock.appendChild(b);
     });
   }
@@ -1033,11 +919,6 @@ document.getElementById('btn-reset-cam').addEventListener('click', () => {
     flyTo([44, 34, 52], [0, 6, -4]);
   } else if (state.mode === 'apartment') {
     selectRoomPreset('dollhouse');
-  } else {
-    panoYaw = 0;
-    panoPitch = 0;
-    camera.fov = 62;
-    camera.updateProjectionMatrix();
   }
 });
 
@@ -1045,9 +926,7 @@ function handleResize() {
   const w = container.clientWidth || window.innerWidth;
   const h = container.clientHeight || window.innerHeight;
   camera.aspect = w / h;
-  if (state.mode !== 'panorama') {
-    camera.fov = getResponsiveFov(48);
-  }
+  camera.fov = getResponsiveFov(48);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
@@ -1097,17 +976,7 @@ function animate() {
     society.update(elapsed);
   }
 
-  if (state.mode === 'panorama') {
-    if (state.autoOrbit && !isDraggingLook) {
-      panoYaw += dt * 0.08;
-    }
-    const lookTarget = new THREE.Vector3(
-      -Math.sin(panoYaw) * Math.cos(panoPitch),
-      Math.sin(panoPitch),
-      -Math.cos(panoYaw) * Math.cos(panoPitch)
-    );
-    camera.lookAt(lookTarget);
-  } else if (state.walkMode && state.mode === 'apartment') {
+  if (state.walkMode && state.mode === 'apartment') {
     const speed = 4.2 * dt;
     const forward = new THREE.Vector3(-Math.sin(walkYaw), 0, -Math.cos(walkYaw));
     const right = new THREE.Vector3(Math.cos(walkYaw), 0, -Math.sin(walkYaw));
@@ -1138,7 +1007,7 @@ function animate() {
     controls.update();
   }
 
-  if (composer && state.mode !== 'panorama') {
+  if (composer) {
     composer.render();
   } else {
     renderer.render(scene, camera);
