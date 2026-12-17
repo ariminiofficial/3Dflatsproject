@@ -10,11 +10,36 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-63Z-kyKg.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BN8tT0oI.css">
+    <script type="module" crossorigin src="./assets/index-SFVIb4RB.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-core-jLAcsPY3.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-oNkXkZqI.css">
   </head>
   <body>
     <div id="app">
+      <!-- Initial Loading Overlay -->
+      <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card glass-panel">
+          <div class="brand-mark loading-mark">A</div>
+          <div class="loading-title">Aurelia Heights</div>
+          <div id="loading-status" class="loading-status">Preparing 3D Residences…</div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WebGL Context Lost / Fallback Banner -->
+      <div id="webgl-fallback" class="loading-overlay hidden">
+        <div class="loading-card glass-panel">
+          <div class="brand-mark loading-mark">A</div>
+          <div class="loading-title">3D Graphics Paused</div>
+          <div class="loading-status">Your device ran low on 3D graphics memory. Tap below to reload or explore the 360° Photo Tour.</div>
+          <div class="loading-actions">
+            <button id="btn-reload-webgl" class="cta-btn">Reload 3D View</button>
+          </div>
+        </div>
+      </div>
+
       <!-- WebGL 3D Viewport -->
       <div id="canvas-container"></div>
 
