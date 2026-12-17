@@ -10,9 +10,9 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-SFVIb4RB.js"></script>
+    <script type="module" crossorigin src="./assets/index-NNCqNVoC.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-core-jLAcsPY3.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-oNkXkZqI.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Cl6Qb-Zn.css">
   </head>
   <body>
     <div id="app">
@@ -33,7 +33,7 @@
         <div class="loading-card glass-panel">
           <div class="brand-mark loading-mark">A</div>
           <div class="loading-title">3D Graphics Paused</div>
-          <div class="loading-status">Your device ran low on 3D graphics memory. Tap below to reload or explore the 360° Photo Tour.</div>
+          <div class="loading-status">Your device ran low on 3D graphics memory. Tap below to reload the 3D view.</div>
           <div class="loading-actions">
             <button id="btn-reload-webgl" class="cta-btn">Reload 3D View</button>
           </div>
@@ -64,10 +64,6 @@
           <button class="mode-btn" data-mode="apartment">
             <span class="dot"></span>
             3BHK / 4BHK Plan
-          </button>
-          <button class="mode-btn" data-mode="panorama">
-            <span class="dot"></span>
-            360° Photo Tour
           </button>
         </nav>
 
@@ -178,28 +174,6 @@
 
           <div id="room-info-card" class="room-info-card"></div>
         </div>
-
-        <!-- 360 Panorama Tour Inspector Content -->
-        <div id="panorama-inspector" class="inspector-content hidden">
-          <div class="section-head">
-            <span class="eyebrow">Photorealistic Virtual Tour</span>
-            <h2 id="pano-title">3BHK Grand Living</h2>
-          </div>
-          <p id="pano-subtitle" style="font-size:12px;color:var(--text-muted);margin-top:-6px;"></p>
-
-          <div class="control-block">
-            <label class="block-label">Select Room / Amenity 360°</label>
-            <div id="pano-list" class="pano-list"></div>
-          </div>
-
-          <div class="room-info-card">
-            <span class="eyebrow">Controls</span>
-            <strong>Drag to Look 360° · Scroll to Zoom</strong>
-            <p style="font-size:12px;color:var(--text-muted);line-height:1.45;">
-              Click floating gold hotspots inside the view to walk seamlessly between 3BHK, 4BHK, and Society amenities.
-            </p>
-          </div>
-        </div>
       </aside>
 
       <!-- Amenity / Hotspots Quick Bar -->
@@ -236,7 +210,6 @@
           <span class="eyebrow" id="amenity-tag">Society Amenity</span>
           <h3 id="amenity-name">Infinity Pool</h3>
           <p id="amenity-desc"></p>
-          <button id="btn-amenity-pano" class="cta-btn hidden" style="margin-top:10px;padding:7px 12px;font-size:12px;">View in 360° Photo</button>
         </div>
         <button id="close-amenity-toast" class="icon-close">×</button>
       </div>
